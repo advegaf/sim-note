@@ -58,4 +58,5 @@ app, use [examples/Demo](docs/try-the-demo.md).
 
 The pictures in `docs/images` are of the demo app: `hero.png` is the Mac window
 at 1440 by 900 with a row selected and a note typed, and `overlay.png` is a
-simulator screenshot with comment mode on and two notes, one resolved.
+simulator screenshot of the INVNCIBLE gym app with comment mode on, used with
+the gym's permission.

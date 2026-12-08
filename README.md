@@ -28,7 +28,7 @@ element. It answers in the same thread, and the pin on the element changes
 colour when the work is done.
 
 <p align="center">
-  <img src="docs/images/overlay.png" width="320" alt="An iPhone app in comment mode: a small Comment Mode bar with a Done button, a numbered pin on one line of text and a green check pin on a row whose note was resolved">
+  <img src="docs/images/overlay.png" width="320" alt="The INVNCIBLE gym app's home screen in comment mode: a small Comment Mode bar with a Done button at the bottom and a numbered pin on the Guest Passes row">
 </p>
 
 There are two places to comment and they feed one queue. In the app, a
