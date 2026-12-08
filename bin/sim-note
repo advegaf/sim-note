@@ -1,0 +1,9 @@
+#!/bin/sh
+p="$0"
+while [ -L "$p" ]; do
+  d=$(cd "$(dirname "$p")" && pwd)
+  t=$(readlink "$p")
+  case "$t" in /*) p="$t" ;; *) p="$d/$t" ;; esac
+done
+root=$(cd "$(dirname "$p")/.." && pwd)
+exec "${BUN:-$HOME/.bun/bin/bun}" "$root/src/cli.ts" "$@"

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sim-note</title>
+<style>
+  :root { --bg: #0a0a0a; --panel: #121212; --raised: #1c1c1c; --line: #2c2c2c; --text: #ececec; --dim: #8e8e8e; --accent: #ff9f0a; }
+  * { box-sizing: border-box; border-radius: 0; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; background: var(--bg); color: var(--text); font: 13px/1.4 -apple-system, system-ui, sans-serif; overflow-wrap: anywhere; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  #stage { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; }
+  #screen { position: relative; flex: none; cursor: crosshair; }
+  #shot { display: block; height: calc(100vh - 24px); width: auto; outline: 1px solid var(--line); }
+  .box { position: absolute; pointer-events: none; }
+  #hoverBox { border: 1px solid rgba(255, 255, 255, 0.75); }
+  #noteBox { border: 1px dashed #fff; }
+  #selBox { border: 2px solid var(--accent); }
+  #empty { max-width: 320px; color: var(--dim); text-align: center; }
+
+  aside { width: 380px; flex: none; height: 100%; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); }
+  section { padding: 12px; border-bottom: 1px solid var(--line); }
+  h2, .cap { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--dim); }
+  select, textarea, button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); }
+  select { width: 100%; padding: 6px; }
+  textarea { display: block; width: 100%; min-height: 84px; padding: 6px; resize: vertical; }
+  button { padding: 6px 14px; cursor: pointer; }
+  button.primary { background: var(--text); color: #000; border-color: var(--text); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  #msg, #addError { margin: 8px 0 0; }
+  #addError { color: #fff; border-left: 2px solid #fff; padding-left: 8px; }
+
+  .switch { display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer; }
+  .switch input { appearance: none; margin: 0; width: 30px; height: 16px; flex: none; border: 1px solid var(--dim); background: var(--bg); position: relative; cursor: pointer; }
+  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; background: var(--dim); }
+  .switch input:checked { border-color: var(--text); }
+  .switch input:checked::after { left: 16px; background: var(--text); }
+
+  #elLabel { font-weight: 600; }
+  #elId { color: var(--dim); font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin-bottom: 8px; }
+  .seg { display: flex; margin: 0 0 8px; }
+  .seg label { flex: 1; position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 4px 2px; text-align: center; border: 1px solid var(--line); margin-left: -1px; color: var(--dim); }
+  .seg label:first-child span { margin-left: 0; }
+  .seg input:checked + span { background: var(--text); color: #000; border-color: var(--text); }
+  .seg input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; position: relative; z-index: 1; }
+  .cap { margin-top: 8px; }
+
+  #notes { list-style: none; margin: 0; padding: 0; }
+  #notes > li { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  #notes > li:hover { background: var(--raised); }
+  #notes img { flex: none; width: 72px; height: 72px; object-fit: contain; background: #000; border: 1px solid var(--line); }
+  .body { flex: 1; min-width: 0; }
+  .tag { display: inline-block; padding: 0 6px; margin-right: 6px; font-size: 11px; border: 1px solid var(--dim); color: var(--dim); }
+  .tag.pending { background: var(--text); border-color: var(--text); color: #000; }
+  .tag.acknowledged { border-color: var(--text); color: var(--text); }
+  .el { color: var(--dim); }
+  .comment { margin: 4px 0 0; white-space: pre-wrap; }
+  .thread { margin: 6px 0 0; padding: 0; list-style: none; }
+  .thread li { padding: 4px 0 4px 8px; border-left: 2px solid var(--line); margin-top: 4px; white-space: pre-wrap; }
+  .thread li.agent { border-left-color: var(--text); background: #000; }
+  .who { display: block; font-size: 11px; color: var(--dim); }
+  .thread li.agent .who { color: var(--text); font-weight: 600; }
+  #noNotes { padding: 12px; color: var(--dim); }
+</style>
+</head>
+<body>
+<main id="stage">
+  <div id="screen" hidden>
+    <img id="shot" alt="Device screen">
+    <div id="hoverBox" class="box" hidden></div>
+    <div id="noteBox" class="box" hidden></div>
+    <div id="selBox" class="box" hidden></div>
+  </div>
+  <p id="empty">Loading.</p>
+</main>
+<aside>
+  <section>
+    <h2><label for="target">Target</label></h2>
+    <select id="target" disabled></select>
+    <label class="switch"><input type="checkbox" role="switch" id="mode" disabled> Comment Mode on Device</label>
+    <p id="msg" hidden></p>
+  </section>
+  <section id="composer" hidden>
+    <h2>New Note</h2>
+    <div id="elLabel"></div>
+    <div id="elId"></div>
+    <textarea id="comment" aria-label="Comment" placeholder="What should change?"></textarea>
+    <div class="cap" id="intentCap">Intent</div>
+    <div class="seg" role="radiogroup" aria-labelledby="intentCap">
+      <label><input type="radio" name="intent" value="fix"><span>Fix</span></label>
+      <label><input type="radio" name="intent" value="change" checked><span>Change</span></label>
+      <label><input type="radio" name="intent" value="question"><span>Question</span></label>
+      <label><input type="radio" name="intent" value="approve"><span>Approve</span></label>
+    </div>
+    <div class="cap" id="sevCap">Severity</div>
+    <div class="seg" role="radiogroup" aria-labelledby="sevCap">
+      <label><input type="radio" name="severity" value="blocking"><span>Blocking</span></label>
+      <label><input type="radio" name="severity" value="important"><span>Important</span></label>
+      <label><input type="radio" name="severity" value="suggestion" checked><span>Suggestion</span></label>
+    </div>
+    <div class="row">
+      <button id="add" class="primary" title="Command Enter">Add</button>
+      <button id="cancel" title="Escape">Cancel</button>
+    </div>
+    <p id="addError" role="alert" hidden></p>
+  </section>
+  <section style="padding-bottom: 0; border-bottom: 0"><h2>Notes</h2></section>
+  <ul id="notes"></ul>
+  <p id="noNotes">No notes yet. Click an element to add one.</p>
+</aside>
+<script>
+/*HIT_TEST*/
+
+const $ = (id) => document.getElementById(id);
+const STATUS = { pending: "Pending", acknowledged: "Acknowledged", resolved: "Resolved", dismissed: "Dismissed" };
+const NO_TARGETS = "No app with sim-note is running. Build and run a Debug build.";
+const api = (part) => `/api/targets/${encodeURIComponent(targetId)}/${part}`;
+
+let targets = null;      // null until the relay has answered once
+let relayDown = false;
+let targetId = null;
+let known = {};          // id to picker label, so a target that went away keeps its name
+let layout = null;       // last /elements answer
+let selected = null;     // element the composer is open for
+let hovered = null;
+let notesJson = "";
+let busy = false;
+
+const scale = () => (layout ? $("shot").clientWidth / layout.width : 1);
+function place(box, frame) {
+  box.hidden = !frame || !layout;
+  if (box.hidden) return;
+  const s = scale();
+  Object.assign(box.style, { left: frame.x * s + "px", top: frame.y * s + "px", width: frame.w * s + "px", height: frame.h * s + "px" });
+}
+const outlines = () => { place($("hoverBox"), hovered && hovered !== selected ? hovered.frame : null); place($("selBox"), selected && selected.frame); };
+
+async function getJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+
+async function loadShot() {
+  const r = await fetch(api("screenshot"));
+  if (!r.ok) return;
+  const old = $("shot").src;
+  $("shot").src = URL.createObjectURL(await r.blob());
+  if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+  $("screen").hidden = false;
+  renderMessage();
+}
+async function loadLayout() { layout = await getJson(api("elements")); }
+async function loadMode() { $("mode").checked = !!(await getJson(api("info"))).mode; }
+
+async function loadNotes() {
+  const notes = await getJson(`/api/notes?target=${encodeURIComponent(targetId)}`);
+  const json = JSON.stringify(notes);
+  if (json === notesJson) return;
+  notesJson = json;
+  const list = $("notes");
+  list.replaceChildren();
+  $("noNotes").hidden = notes.length > 0;
+  for (const n of notes) {
+    const li = document.createElement("li");
+    if (n.screenshotCrop) {
+      const img = document.createElement("img");
+      img.src = `/api/notes/${encodeURIComponent(n.id)}/crop.png`;
+      img.alt = "";
+      img.onerror = () => img.remove();
+      li.append(img);
+    }
+    const body = add(li, "div", "body");
+    add(body, "span", `tag ${n.status}`, STATUS[n.status] || n.status);
+    add(body, "span", "el", n.element.label || n.element.identifier || "Unlabelled Element");
+    add(body, "p", "comment", n.comment);
+    if (n.thread.length) {
+      const thread = add(body, "ul", "thread");
+      for (const m of n.thread) {
+        const item = add(thread, "li", m.role === "agent" ? "agent" : "human");
+        add(item, "span", "who", m.role === "agent" ? "Agent" : "You");
+        item.append(m.content);
+      }
+    }
+    li.onmouseenter = () => place($("noteBox"), n.element.frame);
+    li.onmouseleave = () => place($("noteBox"), null);
+    list.append(li);
+  }
+}
+function add(parent, tag, cls, text) {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent.append(e);
+  return e;
+}
+
+function renderPicker() {
+  for (const t of targets) known[t.id] = `${t.name} (${t.bundleId})`;
+  const live = new Set(targets.map((t) => t.id));
+  const ids = targets.map((t) => t.id);
+  if (targetId && !live.has(targetId)) ids.push(targetId);
+  const sel = $("target");
+  const want = ids.map((id) => id + (live.has(id) ? "" : "!")).join("|");
+  if (sel.dataset.ids !== want) {
+    sel.dataset.ids = want;
+    sel.replaceChildren(...ids.map((id) => new Option(known[id] + (live.has(id) ? "" : " (Not Running)"), id)));
+  }
+  sel.value = targetId || "";
+  sel.disabled = ids.length === 0;
+}
+
+function renderMessage() {
+  const gone = targetId && targets && !targets.some((t) => t.id === targetId);
+  const text = relayDown ? "The relay is not answering. Run sim-note relay."
+    : targets === null ? "Loading."
+    : gone ? "This app is no longer running. Its notes are still listed. Build and run it again to add more."
+    : targets.length === 0 ? NO_TARGETS
+    : "";
+  const shown = !$("screen").hidden;
+  $("empty").hidden = shown;
+  $("empty").textContent = text || "Loading.";
+  $("msg").hidden = !shown || !text;
+  $("msg").textContent = text;
+  $("mode").disabled = !targetId || gone || relayDown;
+}
+
+async function tick() {
+  if (document.hidden || busy) return;
+  busy = true;
+  try {
+    targets = await getJson("/api/targets");
+    relayDown = false;
+    if (!targetId && targets.length) targetId = targets[0].id;
+    renderPicker();
+    if (targetId) {
+      const live = targets.some((t) => t.id === targetId);
+      // The picture holds still while a comment is being written.
+      const jobs = live && !selected ? [loadShot(), loadLayout(), loadMode()] : [];
+      await Promise.allSettled([...jobs, loadNotes()]);
+      outlines();
+    }
+  } catch {
+    relayDown = true;
+  } finally {
+    busy = false;
+    renderMessage();
+  }
+}
+
+function pointer(e) {
+  if (!layout) return null;
+  const r = $("shot").getBoundingClientRect();
+  return hitTest(layout.elements, (e.clientX - r.left) / scale(), (e.clientY - r.top) / scale());
+}
+$("screen").onmousemove = (e) => { hovered = pointer(e); outlines(); };
+$("screen").onmouseleave = () => { hovered = null; outlines(); };
+$("screen").onclick = (e) => {
+  const hit = pointer(e);
+  if (!hit) return;
+  selected = hit;
+  $("elLabel").textContent = hit.label || "Unlabelled Element";
+  $("elId").textContent = hit.identifier || "No Identifier";
+  $("composer").hidden = false;
+  outlines();
+  $("comment").focus();
+};
+
+function closeComposer() {
+  selected = null;
+  $("composer").hidden = true;
+  $("addError").hidden = true;
+  $("comment").value = "";
+  document.querySelector("[name=intent][value=change]").checked = true;
+  document.querySelector("[name=severity][value=suggestion]").checked = true;
+  outlines();
+  tick();
+}
+
+async function addNote() {
+  const comment = $("comment").value.trim();
+  const fail = (text) => { $("addError").textContent = text; $("addError").hidden = false; };
+  if (!comment) return fail("Write a comment first.");
+  $("add").disabled = true;
+  try {
+    const r = await fetch(api("notes"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        comment,
+        intent: document.querySelector("[name=intent]:checked").value,
+        severity: document.querySelector("[name=severity]:checked").value,
+        element: selected,
+      }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `the app answered ${r.status}`);
+    closeComposer();
+  } catch (e) {
+    fail(`The note was not added (${e.message}). Your text is still here, try again.`);
+  } finally {
+    $("add").disabled = false;
+  }
+}
+$("add").onclick = addNote;
+$("cancel").onclick = closeComposer;
+document.addEventListener("keydown", (e) => {
+  if ($("composer").hidden) return;
+  if (e.key === "Escape") closeComposer();
+  else if (e.key === "Enter" && e.metaKey) addNote();
+});
+
+$("target").onchange = () => {
+  targetId = $("target").value;
+  layout = null;
+  notesJson = "";
+  hovered = null;
+  $("screen").hidden = true;
+  $("notes").replaceChildren();
+  if (selected) closeComposer();
+  else tick();
+};
+
+$("mode").onchange = async () => {
+  const on = $("mode").checked;
+  try {
+    const r = await fetch(api("mode"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+    if (!r.ok) throw new Error();
+  } catch {
+    $("mode").checked = !on;
+  }
+};
+
+window.addEventListener("resize", outlines);
+document.addEventListener("visibilitychange", tick);
+setInterval(tick, 1000);
+tick();
+</script>
+</body>
+</html>

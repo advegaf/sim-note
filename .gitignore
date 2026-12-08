@@ -1,0 +1,6 @@
+node_modules
+.DS_Store
+Icon?
+examples/Demo/Demo.xcodeproj
+examples/Demo/Packages
+examples/Demo/build
