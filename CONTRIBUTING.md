@@ -54,9 +54,9 @@ app, use [examples/Demo](docs/try-the-demo.md).
 - For a change to the overlay or the Mac window: a before and after picture.
 - Plain prose in docs and comments. Say what it does and why.
 
-## Regenerating the README pictures
+## README pictures
 
-The pictures in `docs/images` are of the demo app: `hero.png` is the Mac window
-at 1440 by 900 with a row selected and a note typed, and `overlay.png` is a
-simulator screenshot of the INVNCIBLE gym app with comment mode on, used with
-the gym's permission.
+The pictures in `docs/images` are simulator screenshots of the INVNCIBLE gym
+app, used with the gym's permission. `hero.png` is three of them side by side
+at 1440 by 900: the composer, the home screen with a pin, and the thread.
+`overlay.png` is the home screen after the agent acknowledged the note.

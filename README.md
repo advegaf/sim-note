@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/hero.png" width="960" alt="The sim-note Mac window: the live screen of an iOS app on the left with one menu row outlined, and on the right a comment being written about that row above a list of earlier notes with the agent's replies">
+  <img src="docs/images/hero.png" width="960" alt="Three screens of the INVNCIBLE gym app with sim-note: the New Comment sheet with a comment typed about the Guest Passes row, the home screen in comment mode with a numbered pin on that row, and the thread for the note">
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@ element. It answers in the same thread, and the pin on the element changes
 colour when the work is done.
 
 <p align="center">
-  <img src="docs/images/overlay.png" width="320" alt="The INVNCIBLE gym app's home screen in comment mode: a small Comment Mode bar with a Done button at the bottom and a numbered pin on the Guest Passes row">
+  <img src="docs/images/overlay.png" width="320" alt="The INVNCIBLE gym app's home screen in comment mode: a Comment Mode bar with a Done button and a gray pin on the Guest Passes row, which means the agent picked the note up">
 </p>
 
 There are two places to comment and they feed one queue. In the app, a
