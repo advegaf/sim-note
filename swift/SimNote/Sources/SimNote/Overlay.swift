@@ -9,7 +9,34 @@ import UIKit
 /// has no extra window at all. `Capture.windows()` skips this type.
 final class OverlayWindow: UIWindow {}
 
-private final class ToggleGesture: UILongPressGestureRecognizer {}
+/// Two fingers held still. Runs beside the app's own gestures, because a map or a pinch view
+/// would otherwise claim both fingers first. `allowableMovement` follows the middle of the two
+/// fingers, which a pinch leaves in place, so each finger is checked on its own.
+private final class ToggleGesture: UILongPressGestureRecognizer, UIGestureRecognizerDelegate {
+    private var starts: [UITouch: CGPoint] = [:]
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        for touch in touches { starts[touch] = touch.location(in: nil) }
+        super.touchesBegan(touches, with: event)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesMoved(touches, with: event)
+        guard state == .possible else { return }
+        for touch in touches {
+            guard let start = starts[touch] else { continue }
+            let now = touch.location(in: nil)
+            if hypot(now.x - start.x, now.y - start.y) > allowableMovement { state = .failed }
+        }
+    }
+
+    override func reset() {
+        super.reset()
+        starts = [:]
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
 
 @MainActor
 final class Overlay: NSObject {
@@ -31,6 +58,7 @@ final class Overlay: NSObject {
                 press.numberOfTouchesRequired = 2
                 press.minimumPressDuration = 0.7
                 press.cancelsTouchesInView = false
+                press.delegate = press
                 window.addGestureRecognizer(press)
             }
         }

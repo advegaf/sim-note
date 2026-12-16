@@ -6,4 +6,4 @@ while [ -L "$p" ]; do
   case "$t" in /*) p="$t" ;; *) p="$d/$t" ;; esac
 done
 root=$(cd "$(dirname "$p")/.." && pwd)
-exec "${BUN:-$HOME/.bun/bin/bun}" "$root/src/cli.ts" "$@"
+exec "${BUN:-$(command -v bun || echo "$HOME/.bun/bin/bun")}" "$root/src/cli.ts" "$@"

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The two-finger long press now works over maps and pinch views. A map used to claim both fingers first, so comment mode never opened there. A slow pinch no longer opens it by mistake.
+- `sim-note` finds Bun anywhere on your path, such as a Homebrew install. It used to look only in `~/.bun/bin`.
+- A test covers unplugging the phone mid session and plugging it back in: comments made on either side in between arrive.
+
 ## 0.1.0
 
 First public release.
@@ -24,5 +30,4 @@ First public release.
 ### Known limits
 
 - An element needs an accessibility label or identifier to be picked.
-- The two-finger long press has not been tried against views that use pinch, such as maps.
 - Views hidden from screen capture come out black in the pictures.

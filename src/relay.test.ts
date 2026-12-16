@@ -116,6 +116,64 @@ test("discovery finds a paired device over its tunnel address", async () => {
   expect(calls.map((c) => c.slice(1, 7))).toEqual([["devicectl", "device", "info", "details", "--device", "D1"]]);
 });
 
+test("a phone that is unplugged mid session picks up both sides' changes when it is plugged back in", async () => {
+  const phone = fakeApp({ bundleId: BUNDLE });
+  stops.push(phone.stop);
+  // Each plug in gets a new way to reach the same running app. Unplugged, requests hang instead of being refused.
+  const cable = () => {
+    const c = { up: true, port: 0 };
+    const s = Bun.serve({
+      hostname: "::1", port: 0,
+      fetch: async (req) => {
+        if (!c.up) return new Promise<Response>(() => {});
+        const u = new URL(req.url);
+        const body = req.method === "POST" ? await req.text() : undefined;
+        return fetch(`http://127.0.0.1:${phone.port}${u.pathname}${u.search}`, { method: req.method, headers: { Authorization: req.headers.get("authorization") ?? "" }, body });
+      },
+    });
+    stops.push(() => s.stop(true));
+    c.port = s.port!;
+    return c;
+  };
+  let plug = cable();
+  const deviceRun: Run = async (argv) => {
+    const out = argv[argv.indexOf("--json-output") + 1];
+    const a = argv.slice(1, 5).join(" ");
+    if (a.startsWith("devicectl list devices"))
+      writeFileSync(out, JSON.stringify({ result: { devices: [{ hardwareProperties: { udid: "D1" }, deviceProperties: { name: "Phone" }, connectionProperties: { pairingState: "paired", tunnelState: plug.up ? "connected" : "unavailable" } }] } }));
+    else if (a === "devicectl device copy from" && plug.up && argv.includes(BUNDLE))
+      writeFileSync(argv[argv.indexOf("--destination") + 1], JSON.stringify({ port: plug.port, token: phone.token }));
+    else if (a === "devicectl device info details")
+      writeFileSync(out, JSON.stringify({ result: { connectionProperties: plug.up ? { tunnelIPAddress: "::1" } : {} } }));
+    else return { code: 1, stdout: "" };
+    return { code: 0, stdout: "" };
+  };
+
+  const relay = createRelay(deviceRun, 0);
+  await relay.discoverDevices();
+  const before = phone.addNote({ comment: "Before" });
+  await relay.round();
+  expect(getNote(before.id)?.comment).toBe("Before");
+
+  plug.up = false;
+  const during = phone.addNote({ comment: "While unplugged" });
+  await sn("resolve", before.id, "Fixed");
+  await relay.round(); // gives up on the hanging request and drops the phone
+  expect(relay.targets.size).toBe(0);
+  await relay.discoverDevices();
+  expect(relay.targets.size).toBe(0);
+  expect(getNote(during.id)).toBeNull();
+  expect(phone.notes.get(before.id).status).toBe("pending");
+
+  plug = cable();
+  await relay.discoverDevices();
+  await relay.round();
+  expect(getNote(during.id)?.comment).toBe("While unplugged");
+  expect(phone.notes.get(before.id).status).toBe("resolved");
+  expect(listNotes()).toHaveLength(2);
+  expect(pendingSync("D1")).toHaveLength(0);
+}, 20_000);
+
 test("an unsynced note lands in the store with both pictures, and a second round changes nothing", async () => {
   const relay = createRelay(run, 0);
   await relay.discoverSims();
